@@ -18,8 +18,8 @@ async function request(body) {
 }
 
 function selectFacts(decoded) {
-  const rank = line => /damage|ammo|cooldown|speed|duration|multiplier|gravity|collision|recoil|spread|cost/i.test(line) ? 0
-    : / calls |Default__/.test(line) ? 1 : 2;
+  const rank = line => /damage|ammo|cooldown|speed|duration|multiplier|gravity|collision|recoil|spread|cost|enabled|toggle| calls /i.test(line) ? 0
+    : /Default__/.test(line) ? 1 : 2;
   const facts = [];
   for (const fact of [...new Set(decoded)].sort((a, b) => rank(a) - rank(b))) {
     if (/VariableGuid|SimpleConstructionScript|ComponentTemplate|DefaultSceneRoot|UberGraphFrame/i.test(fact)) continue;
@@ -33,10 +33,16 @@ function selectFacts(decoded) {
 async function inspect(key) {
   if (!/^[a-f0-9]{64}\.(pak|zip)$/.test(key)) throw new Error("Invalid archive key");
   const hash = key.slice(0, 64);
-  const response = await fetch("https://pak-hub.pages.dev/api/dump-file/" + key, { signal: AbortSignal.timeout(90000) });
-  if (!response.ok) throw new Error(`Archive download returned ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (createHash("sha256").update(bytes).digest("hex") !== hash) throw new Error("Archive digest mismatch");
+  let bytes;
+  try {
+    const response = await fetch("https://pak-hub.pages.dev/api/dump-file/" + key, { signal: AbortSignal.timeout(90000) });
+    if (!response.ok) throw new Error(`Archive download returned ${response.status}`);
+    bytes = Buffer.from(await response.arrayBuffer());
+    if (createHash("sha256").update(bytes).digest("hex") !== hash) throw new Error("Archive digest mismatch");
+  } catch (error) {
+    await request({ hash, retry: true });
+    throw error;
+  }
 
   const directory = mkdtempSync(join(tmpdir(), "pak-"));
   try {

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CUE4Parse.UE4.Pak;
 using CUE4Parse.UE4.Versions;
 using UAssetAPI;
@@ -7,6 +8,8 @@ using UAssetAPI.UnrealTypes;
 
 static class Inspector
 {
+    static readonly Regex Gameplay = new(@"damage|radius|ammo|cooldown|speed|duration|multiplier|gravity|collision|recoil|spread|cost|enabled|toggle", RegexOptions.IgnoreCase);
+
     public static List<string> Read(string path)
     {
         CUE4Parse.Compression.ZlibHelper.Initialize(Path.GetFullPath(
@@ -29,7 +32,7 @@ static class Inspector
                 }
             }
             else InspectPak(path, temp.FullName, facts);
-            return facts;
+            return facts.Distinct().Take(6000).ToList();
         }
         finally { temp.Delete(true); }
     }
@@ -42,10 +45,10 @@ static class Inspector
         foreach (var (key, entry) in files.Where(f => f.Key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase)
             || f.Key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase)).Take(80))
         {
-            if (facts.Count >= 600) break;
             var file = Path.Combine(directory, "asset.uasset");
             var sidecar = Path.ChangeExtension(file, ".uexp");
             var label = Path.GetFileNameWithoutExtension(key);
+            if (label.Length > 150) continue;
             try
             {
                 if (entry.Size > 8_000_000) continue;
@@ -58,7 +61,11 @@ static class Inspector
                 File.WriteAllBytes(file, entry.Read());
                 var asset = new UAsset(file, EngineVersion.VER_UE4_27);
                 using var json = JsonDocument.Parse(asset.SerializeJson(false), new JsonDocumentOptions { MaxDepth = 180 });
-                ReadExports(json.RootElement, label, facts);
+                var decoded = new List<string>();
+                ReadExports(json.RootElement, label, decoded);
+                facts.AddRange(decoded.Where(line => line.Contains(" calls ")).Take(10));
+                facts.AddRange(decoded.Where(line => !line.Contains(" calls ")).Distinct()
+                    .OrderByDescending(line => Gameplay.IsMatch(line[(line.IndexOf(' ') + 1)..])).Take(30));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -89,7 +96,7 @@ static class Inspector
 
             void Walk(JsonElement node, string field, bool script)
             {
-                if (facts.Count - start >= 24) return;
+                if (facts.Count - start >= 24 || field.Length > 180) return;
                 if (node.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var child in node.EnumerateArray()) Walk(child, field, script);

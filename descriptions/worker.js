@@ -46,12 +46,19 @@ async function analyze(env, row, facts) {
       description=excluded.description, evidence=excluded.evidence
   `).bind(row.sha256, row.base_key, status, retryAt, answer?.description ?? null, answer?.evidence ?? null).run();
 
+  if (!facts) {
+    await record("retry", Math.floor(Date.now() / 1000) + 3600);
+    return "deferred";
+  }
   if (!facts.length) {
     await record("unsupported");
     return "unsupported";
   }
   const post = await db.prepare(`
-    SELECT r.post_content, m.root_post_content FROM pak_files f
+    SELECT r.post_content,
+      CASE WHEN m.root_message_url LIKE 'https://discord.com/channels/878318716801155233/%'
+        THEN m.root_post_content END AS root_post_content
+    FROM pak_files f
     JOIN releases r ON r.id=f.release_id JOIN mods m ON m.id=r.mod_id
     WHERE f.sha256=? AND r.source_message_url LIKE 'https://discord.com/channels/878318716801155233/%'
     ORDER BY r.published_at DESC LIMIT 1
@@ -94,10 +101,11 @@ export default {
   async fetch(request, env) {
     if (request.method !== "POST" || !env.TOKEN || !equalSecret(request.headers.get("authorization"), "Bearer " + env.TOKEN))
       return new Response(null, { status: 401 });
-    const { hash, facts } = await request.json();
+    const { hash, facts, retry } = await request.json();
     const row = await candidate(env.DB);
     if (!hash) return Response.json(row ? { key: row.r2_key } : {});
     if (row?.sha256 !== hash) return new Response(null, { status: 409 });
+    if (retry === true) return Response.json({ status: await analyze(env, row, null) });
     if (!Array.isArray(facts) || facts.some(f => typeof f !== "string") ||
         new TextEncoder().encode(JSON.stringify(facts)).length > 6000) return new Response(null, { status: 400 });
     return Response.json({ status: await analyze(env, row, facts) });

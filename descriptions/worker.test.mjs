@@ -92,3 +92,32 @@ test("a newer version is processed but human text and private sources are protec
   db.exec("UPDATE dump_descriptions SET description='Human edit.' WHERE base_key='test'");
   assert.deepEqual(await (await call({})).json(), {});
 });
+
+test("a private thread root cannot supply context to a public attachment", async () => {
+  const { db, env, call, hash } = setup();
+  db.exec(`
+    INSERT INTO mods(id, slug, name, root_message_url, root_post_content)
+      VALUES (1, 'test', 'Test', 'https://discord.com/channels/999/1/2', 'private root');
+    INSERT INTO releases(id, mod_id, source_channel_id, source_message_id, source_message_url, post_content)
+      VALUES (1, 1, '1', '2', 'https://discord.com/channels/878318716801155233/1/2', 'public details');
+    INSERT INTO pak_files(release_id,original_filename,size_bytes,sha256,github_asset_id,github_tag,download_url)
+      VALUES (1,'Test.pak',42,'${hash}','1','test','https://example.com/file');
+  `);
+  let context;
+  env.AI.run = (_, input) => {
+    context = JSON.parse(input.messages[1].content).context;
+    return { response: "{}" };
+  };
+  await call({ hash, facts: ["Grenade.Default Damage=20"] });
+  assert.equal(context, "public details");
+});
+
+test("temporarily unavailable downloads yield the queue without using AI", async () => {
+  const { db, call, hash } = setup();
+  const response = await call({ hash, retry: true });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await (await call({})).json(), {});
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pak_analysis_budget").get().n, 0);
+  db.exec("UPDATE pak_analysis SET retry_at=0");
+  assert.equal((await (await call({})).json()).key, hash + ".pak");
+});
