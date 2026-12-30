@@ -3,6 +3,10 @@ using CUE4Parse.UE4.Versions;
 using System.Text.Json;
 
 try {
+if (args is ["--facts", var path]) {
+    Console.WriteLine(JsonSerializer.Serialize(Inspector.Read(path)));
+    return;
+}
 if (args.Length != 2) throw new ArgumentException("Expected package path and output directory");
 CUE4Parse.Compression.ZlibHelper.Initialize(Path.GetFullPath(".dump-audit/zlib-ng2.dll"));
 var output = Path.GetFullPath(args[1]);

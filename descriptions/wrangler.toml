@@ -1,0 +1,13 @@
+name = "pak-hub-descriptions"
+main = "worker.js"
+compatibility_date = "2026-10-07"
+workers_dev = true
+preview_urls = false
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pak-hub"
+database_id = "9461308a-d1c7-450f-b78b-f99645653c16"

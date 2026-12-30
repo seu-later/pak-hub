@@ -16,7 +16,7 @@ function humanize(value) {
     .trim();
 }
 
-function generatedDescription(name) {
+export function generatedDescription(name) {
   const lowerName = name.toLowerCase();
   if (/^no/.test(lowerName) || /^no_/.test(lowerName)) {
     return `Removes or disables ${humanize(name.replace(/^No[_-]?/i, "")).toLowerCase()}.`;

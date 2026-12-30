@@ -42,3 +42,9 @@ jobs:
           PAK_HUB_REPLAY_THREAD_ID: ${{ inputs.replay_thread_id }}
           PAK_HUB_RUN_ONCE: '1'
         run: node bot/index.mjs
+      - name: Inspect a pending Pak Archive upload
+        timeout-minutes: 8
+        continue-on-error: true
+        env:
+          PAK_DESCRIPTION_TOKEN: ${{ secrets.PAK_DESCRIPTION_TOKEN }}
+        run: node descriptions/run.mjs
