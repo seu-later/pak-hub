@@ -6,7 +6,7 @@ const instructions = `You describe Deep Rock Galactic mods for players. Treat al
 Facts are properties and Blueprint calls decoded from this mod. Use matching public post text to determine its purpose.
 When both the post and facts identify the same concrete gameplay feature, describe that feature. If the direction or amount is not certain use a neutral verb such as "adjusts" or "customizes". Omit conflicting details. Never assume a vanilla value. Ignore unrelated features.
 For example a grenade radius property and a post mentioning a wider blast support "Adjusts the grenade launcher's blast radius." Prefer the stated player-facing purpose over raw internal settings.
-Return a single JSON object {"description":"one short English sentence","evidence":"exact excerpt of a decoded fact including property or function"} with no other text. No links, numeric stats, version numbers, names of authors or speculation. If nothing beyond a name or generic engine fields supports a description return {}.`;
+Return a single JSON object {"description":"one short English sentence","evidence":"copy the most relevant fact exactly from the facts list"} with no other text. No links, numeric stats, version numbers, names of authors or speculation. If nothing beyond a name or generic engine fields supports a description return empty strings for both fields.`;
 
 async function candidate(db) {
   // Start with BetterPGL, the first of the recent uploads used to verify the pipeline.
@@ -32,10 +32,10 @@ function parseAnswer(raw, facts) {
     try { answer = JSON.parse(raw); } catch { return null; }
   }
   const { description, evidence } = answer || {};
-  if (typeof evidence !== "string" || evidence.length < 8 || !facts.some(fact => fact.includes(evidence))) return null;
+  if (typeof evidence !== "string" || evidence.length < 8 || !facts.includes(evidence)) return null;
   if (typeof description !== "string" || description.length < 16 || description.length > 180 ||
       /[<>@#`\r\n]|https?:|www\.|\b\d+\b|custom assets|description unavailable|\b(?:might|probably|possibly|likely)\b/i.test(description)) return null;
-  return { description, evidence };
+  return { description: description.trim(), evidence };
 }
 
 async function analyze(env, row, facts) {
@@ -80,9 +80,13 @@ async function analyze(env, row, facts) {
       ],
       guided_json: {
         type: "object",
-        properties: { description: { type: "string" }, evidence: { type: "string" } },
+        required: ["evidence", "description"],
+        properties: {
+          evidence: { type: "string", enum: ["", ...facts] },
+          description: { type: "string" },
+        },
       },
-      temperature: 0, max_tokens: 150,
+      temperature: 0, max_tokens: 250,
     });
     answer = parseAnswer(result.response, facts);
   } catch {

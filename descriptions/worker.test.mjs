@@ -24,7 +24,7 @@ function setup() {
   db.exec("INSERT INTO dump_descriptions(base_key,description) VALUES ('test','Adds custom assets for Test.')");
   const description = () => db.prepare("SELECT description FROM dump_descriptions WHERE base_key='test'").get().description;
   const env = { DB, TOKEN: "token", AI: { run: async () => ({ response: JSON.stringify({
-    description: "Adjusts grenade impact damage.", evidence: "Damage=20",
+    description: "Adjusts grenade impact damage.", evidence: "Grenade.Default Damage=20",
   }) }) } };
   const call = async (body, token = "token") => worker.fetch(new Request("https://example.com/", {
     method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify(body),
@@ -137,8 +137,22 @@ test("structured Workers AI responses require an exact decoded excerpt", async (
   const { call, hash, env, description } = setup();
   env.AI.run = async () => ({ response: {
     description: "Adjusts the blast radius of the grenade launcher.",
-    evidence: "DamageRadius=350.0",
+    evidence: "PRJ_GrenadeLauncher.Damage_GEN_VARIABLE DamageRadius=350.0",
   } });
   await call({ hash, facts: ["PRJ_GrenadeLauncher.Damage_GEN_VARIABLE DamageRadius=350.0"] });
   assert.equal(description(), "Adjusts the blast radius of the grenade launcher.");
+});
+
+test("the model must choose one supplied fact or abstain", async () => {
+  const { call, hash, env, description } = setup();
+  const facts = ["Grenade.Default Damage=20", "Grenade.Default Radius=30"];
+  let schema;
+  env.AI.run = async (_, options) => {
+    schema = options.guided_json;
+    return { response: { description: "Adjusts grenade damage.", evidence: "Damage=20" } };
+  };
+  await call({ hash, facts });
+  assert.deepEqual(schema.required, ["evidence", "description"]);
+  assert.deepEqual(schema.properties.evidence.enum, ["", ...facts]);
+  assert.equal(description(), "Adds custom assets for Test.");
 });
