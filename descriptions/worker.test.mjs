@@ -156,3 +156,13 @@ test("the model must choose one supplied fact or abstain", async () => {
   assert.deepEqual(schema.properties.evidence.enum, ["", ...facts]);
   assert.equal(description(), "Adds custom assets for Test.");
 });
+
+test("the newest-94 backfill includes MOTDFix_P at row 1222 and skips older or reviewed entries", async () => {
+  const { db, call, hash } = setup();
+  db.exec("UPDATE dump_files SET id=1221");
+  assert.deepEqual(await (await call({})).json(), {});
+  db.exec("UPDATE dump_files SET id=1222");
+  assert.equal((await (await call({})).json()).key, hash + ".pak");
+  db.exec("UPDATE dump_descriptions SET description='Fixes settings for later pages.' WHERE base_key='test'");
+  assert.deepEqual(await (await call({})).json(), {});
+});

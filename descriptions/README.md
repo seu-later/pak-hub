@@ -6,7 +6,7 @@ The separate Cloudflare Worker accepts authenticated requests from GitHub Action
 
 ## Publication and limits
 
-- The rollout begins at archive row 1322. Only the newest public PDRG file per group is eligible. The Worker replaces empty text, the exact importer fallback, or its own earlier output. Explicit summaries and other edits stay in place.
+- The backfill starts at archive row 1222 (MOTDFix_P), the 94th newest group on 2026-12-30. New uploads and the backfill share the daily allowance. Only the newest public PDRG file per group is eligible. The Worker replaces empty text, the exact importer fallback, or its own earlier output. Explicit summaries and other edits stay in place.
 - The input limit is 128 MiB. ZIP inspection handles up to eight PAKs and 128 MiB combined. The parser samples up to 80 assets per PAK, skipping asset or export files larger than 8 MB.
 - D1 records published, superseded, unsupported, uncertain and retry outcomes by SHA-256 in `pak_analysis`. Failed downloads retry after an hour. AI errors retry after UTC midnight. Uncertain and unsupported results keep the previous description.
 - The Worker reserves at most eight inferences per UTC day in `pak_analysis_budget`. Each request allows 6,000 bytes of facts, 900 characters of public context and 250 output tokens. Keep Workers on Free and the repository public with standard GitHub runners. Other workloads share the account quota.

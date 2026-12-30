@@ -9,14 +9,14 @@ For example a grenade radius property and a post mentioning a wider blast suppor
 Return a single JSON object {"description":"one short English sentence","evidence":"copy the most relevant fact exactly from the facts list"} with no other text. No links, numeric stats, version numbers, names of authors or speculation. If nothing beyond a name or generic engine fields supports a description return empty strings for both fields.`;
 
 async function candidate(db) {
-  // Start with BetterPGL, the first of the recent uploads used to verify the pipeline.
+  // MOTDFix_P ranked 94th by newest on 2026-12-30. Keep the cutoff fixed as new uploads arrive.
   const { results } = await db.prepare(`
     SELECT d.id, d.base_key, d.base_name, d.sha256, d.r2_key, t.description,
       EXISTS(SELECT 1 FROM pak_analysis p WHERE p.base_key=d.base_key
         AND p.status='published' AND p.description=t.description) AS generated
     FROM dump_files d JOIN dump_descriptions t USING(base_key)
     LEFT JOIN pak_analysis a ON a.sha256=d.sha256
-    WHERE d.id >= 1322 AND d.source_guild='878318716801155233'
+    WHERE d.id >= 1222 AND d.source_guild='878318716801155233'
       AND d.size_bytes <= 134217728 AND (a.sha256 IS NULL OR a.retry_at <= unixepoch())
       AND NOT EXISTS (SELECT 1 FROM dump_files n WHERE n.base_key=d.base_key AND n.id>d.id)
       AND COALESCE((SELECT calls FROM pak_analysis_budget WHERE day=date('now')),0) < 8
