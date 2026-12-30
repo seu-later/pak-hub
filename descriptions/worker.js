@@ -64,7 +64,7 @@ async function analyze(env, row, facts) {
     WHERE f.sha256=? AND r.source_message_url LIKE 'https://discord.com/channels/878318716801155233/%'
     ORDER BY r.published_at DESC LIMIT 1
   `).bind(row.sha256).first();
-  const context = [post?.post_content, post?.root_post_content].filter(Boolean).join("\n")
+  const context = (post?.post_content?.trim() || post?.root_post_content || "")
     .replace(/https?:\/\/\S+|<[^>]+>/g, "").slice(0, 900);
   const budget = await db.prepare(`
     INSERT INTO pak_analysis_budget(day,calls) VALUES(date('now'),1)

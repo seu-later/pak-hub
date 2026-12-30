@@ -93,7 +93,7 @@ test("a newer version is processed but human text and private sources are protec
   assert.deepEqual(await (await call({})).json(), {});
 });
 
-test("a private thread root cannot supply context to a public attachment", async () => {
+test("a public attachment uses its own post and excludes unrelated or private thread text", async () => {
   const { db, env, call, hash } = setup();
   db.exec(`
     INSERT INTO mods(id, slug, name, root_message_url, root_post_content)
@@ -110,6 +110,17 @@ test("a private thread root cannot supply context to a public attachment", async
   };
   await call({ hash, facts: ["Grenade.Default Damage=20"] });
   assert.equal(context, "public details");
+  db.exec(`DELETE FROM pak_analysis;
+    UPDATE mods SET root_message_url='https://discord.com/channels/878318716801155233/1/3',
+      root_post_content='another mod in the same thread';`);
+  await call({ hash, facts: ["Grenade.Default Damage=20"] });
+  assert.equal(context, "public details");
+  db.exec("DELETE FROM pak_analysis; UPDATE releases SET post_content='';");
+  await call({ hash, facts: ["Grenade.Default Damage=20"] });
+  assert.equal(context, "another mod in the same thread");
+  db.exec("DELETE FROM pak_analysis; UPDATE mods SET root_message_url='https://discord.com/channels/999/1/2';");
+  await call({ hash, facts: ["Grenade.Default Damage=20"] });
+  assert.equal(context, "");
 });
 
 test("temporarily unavailable downloads yield the queue without using AI", async () => {
