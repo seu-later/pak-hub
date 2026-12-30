@@ -121,3 +121,13 @@ test("temporarily unavailable downloads yield the queue without using AI", async
   db.exec("UPDATE pak_analysis SET retry_at=0");
   assert.equal((await (await call({})).json()).key, hash + ".pak");
 });
+
+test("structured Workers AI responses require an exact decoded excerpt", async () => {
+  const { call, hash, env, description } = setup();
+  env.AI.run = async () => ({ response: {
+    description: "Adjusts the blast radius of the grenade launcher.",
+    evidence: "DamageRadius=350.0",
+  } });
+  await call({ hash, facts: ["PRJ_GrenadeLauncher.Damage_GEN_VARIABLE DamageRadius=350.0"] });
+  assert.equal(description(), "Adjusts the blast radius of the grenade launcher.");
+});
